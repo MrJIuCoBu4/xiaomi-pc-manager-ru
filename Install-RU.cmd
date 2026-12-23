@@ -1,7 +1,7 @@
 @echo off
 setlocal
 chcp 65001 >nul
-echo Xiaomi PC Manager RU 2.0
+echo Xiaomi PC Manager RU 2.1
 echo.
 echo 1. Русификация
 echo 2. Русификация и скрытие предупреждения камеры
@@ -19,6 +19,11 @@ set "pick=%errorlevel%"
 set "opt="
 if "%pick%"=="2" set "opt=-CameraFix"
 if "%pick%"=="3" set "opt=-Rollback"
+if "%pick%"=="3" goto run
+choice /c 123 /n /m "Автозапуск RU: 1 — оставить, 2 — включить с завершением штатного автозапуска, 3 — отключить для копии: "
+if errorlevel 4 exit /b 1
+if errorlevel 3 (set "opt=%opt% -Startup Off") else if errorlevel 2 (set "opt=%opt% -Startup On")
+:run
 powershell.exe -NoProfile -File "%~dp0Install-Copy.ps1" %opt%
 if errorlevel 1 (
  echo Установка не завершена. Проверьте сообщение выше и README.md.

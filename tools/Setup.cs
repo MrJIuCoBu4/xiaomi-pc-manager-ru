@@ -15,6 +15,7 @@ class Setup : Form {
     const string Pack="5.8.1.130.xpr.zip";
     const string Hash="D7B0497324BDF42303060B8F717ED3A0B7C8173756D303E91D8F9AB37D300B56";
     const string Url="https://raw.githubusercontent.com/MrJIuCoBu4/xiaomi-pc-manager-ru/0429cf135c2acaad551d0082cbb36d32b0949dcc/patches/";
+    CheckBox startup=new CheckBox();
     CheckBox camera=new CheckBox();
     Button install=new Button(), undo=new Button();
     Label status=new Label();
@@ -77,8 +78,9 @@ class Setup : Form {
         if(rollback && MessageBox.Show("Переместить выбранную копию и её ярлык в резервную папку?\n"+copies.Text,
             Text,MessageBoxButtons.OKCancel,MessageBoxIcon.Question)!=DialogResult.OK)return;
         string args=rollback?"-Rollback -Choice "+(copies.SelectedIndex+1):(camera.Checked?"-CameraFix":"");
+        if(!rollback)args+=" -Startup "+(startup.CheckState==CheckState.Indeterminate?"Keep":startup.Checked?"On":"Off");
         busy=true;
-        install.Enabled=undo.Enabled=camera.Enabled=copies.Enabled=false;
+        startup.Enabled=install.Enabled=undo.Enabled=camera.Enabled=copies.Enabled=false;
         status.Text=rollback?"Сохраняем резервную копию…":"Готовим перевод. Это может занять несколько минут…";
         bar.Visible=true;
         string dir=Path.Combine(Path.GetTempPath(),"Xiaomi-RU-"+Guid.NewGuid().ToString("N"));
@@ -93,7 +95,7 @@ class Setup : Form {
         }finally{
             try{Directory.Delete(dir,true);}catch(IOException){}catch(UnauthorizedAccessException){}
             bar.Visible=busy=false;
-            install.Enabled=camera.Enabled=true;
+            startup.Enabled=install.Enabled=camera.Enabled=true;
             RefreshCopies();
         }
     }
@@ -101,27 +103,30 @@ class Setup : Form {
         c.Text=text;c.SetBounds(x,y,w,h);Controls.Add(c);
     }
     Setup(){
-        Text="Xiaomi PC Manager RU  •  2.0";
+        Text="Xiaomi PC Manager RU  •  2.1";
         Font=new Font("Segoe UI",10);
         AutoScaleMode=AutoScaleMode.Dpi;
-        ClientSize=new Size(540,432);
+        ClientSize=new Size(540,524);
         FormBorderStyle=FormBorderStyle.FixedDialog;
         MaximizeBox=false;StartPosition=FormStartPosition.CenterScreen;
         BackColor=Color.White;
         ForeColor=Color.FromArgb(32,44,64);
         Place(new Label{Font=new Font("Segoe UI",17,FontStyle.Bold)},"Xiaomi PC Manager на русском",24,18,495,42);
         Place(new Label(),"Для 5.8.1.140 и 5.8.1.130  •  Бесплатно  •  "+(Offline?"Без интернета":"Загрузка 29 МБ"),26,64,495,25);
-        Place(new Label(),"Будет создана отдельная копия с ярлыком на рабочем столе.\nЯзык Windows и оригинальная установка сохранятся.",26,94,490,50);
+        Place(new Label(),"Настройка отдельной копии и её ярлыка на рабочем столе.\nЯзык Windows и оригинальная установка сохранятся.",26,94,490,50);
         Place(camera,"Скрыть предупреждение о недоступной камере",26,149,490,27);
         Place(new Label{ForeColor=Color.DimGray,Font=new Font("Segoe UI",9)},"Этот пункт меняет DLL копии и нарушает её цифровую подпись.\nОн не исправляет неисправности камеры.",27,178,490,42);
-        Place(install,"Установить русскую копию",26,227,488,43);
+        startup.ThreeState=true; startup.CheckState=CheckState.Indeterminate;
+        Place(startup,"Запускать эту копию при входе в Windows",26,221,490,25);
+        Place(new Label{Font=new Font("Segoe UI",9)},"Квадрат — оставить как есть. Галочка — при входе завершить штатный автозапуск менеджера и его буфера обмена и открыть RU.",26,250,486,58);
+        Place(install,"Установить или обновить запуск",26,319,488,43);
         install.FlatStyle=FlatStyle.Flat;install.BackColor=Color.FromArgb(25,91,192);install.ForeColor=Color.White;
-        Place(new Label(),"Вернуться к оригиналу",26,288,480,24);
+        Place(new Label(),"Вернуться к оригиналу",26,380,480,24);
         copies.DropDownStyle=ComboBoxStyle.DropDownList;
-        Place(copies,"",26,318,340,32);
-        Place(undo,"Откатиться",378,316,136,33);
-        Place(status,"Перед запуском копии закройте оригинал в трее.",26,363,490,45);
-        Place(bar,"",26,408,488,6);bar.Style=ProgressBarStyle.Marquee;bar.Visible=false;
+        Place(copies,"",26,410,340,32);
+        Place(undo,"Откатиться",378,408,136,33);
+        Place(status,"Перед запуском копии закройте оригинал в трее.",26,455,490,45);
+        Place(bar,"",26,500,488,6);bar.Style=ProgressBarStyle.Marquee;bar.Visible=false;
         install.Click+=(s,e)=>Apply(false);undo.Click+=(s,e)=>Apply(true);
         FormClosing+=(s,e)=>{e.Cancel=busy;};
         RefreshCopies();

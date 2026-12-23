@@ -1,10 +1,10 @@
-param([switch]$Offline)
+﻿param([switch]$Offline)
 $ErrorActionPreference='Stop'
 $root=Split-Path $PSScriptRoot
 $stage=Join-Path $env:TEMP ('xm-build-'+[guid]::NewGuid().ToString('N'))
 [void](New-Item $stage -ItemType Directory)
 foreach($name in 'tools','patches','translations'){[void](New-Item "$stage\$name" -ItemType Directory)}
-foreach($name in 'Install-Copy.ps1','Patch.ps1','LICENSE','tools/LanguageHook.cs','translations/native.csv','translations/search-140.json'){
+foreach($name in 'Install-Copy.ps1','Patch.ps1','LICENSE','tools/LanguageHook.cs','tools/Launcher.cs','translations/native.csv','translations/search-140.json'){
  Copy-Item "$root\$name" "$stage\$name"
 }
 Get-ChildItem "$root\patches" -File|Where-Object Name -ne '5.8.1.130.xpr.zip'|Copy-Item -Destination "$stage\patches"
@@ -17,7 +17,7 @@ if($Offline){
  $flags+="/resource:$root\patches\5.8.1.130.xpr.zip,5.8.1.130.xpr.zip"
  $name='Xiaomi-RU-Offline.exe'
 }
-$bin=Join-Path $root 'download'
+$bin=Join-Path $root 'download\2.1'
 [void][IO.Directory]::CreateDirectory($bin)
 & "$env:windir\Microsoft.NET\Framework64\v4.0.30319\csc.exe" /nologo /target:winexe /codepage:65001 /reference:System.IO.Compression.FileSystem.dll "/out:$bin\$name" @flags "$PSScriptRoot\Setup.cs"
 if($LASTEXITCODE){throw 'Build failed'}
