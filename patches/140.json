@@ -1,0 +1,64 @@
+{
+  "guards": [
+    {
+      "sha256": "B8B7371C4DBBB28791AF242AD5A358B2481DDAAB6595A7F224E82531A42E5CCA",
+      "path": "PcClipboard/PcClipboard.exe"
+    },
+    {
+      "sha256": "709D2BC54073206F0ACD727A677D8929499AB8D5B05CF5D1834E8D0AE2FABA20",
+      "path": "MiSmartShareClrWrapper.dll"
+    },
+    {
+      "sha256": "285B72F8EDC3E0DFF7BA972E9BFDB54C1B76438B68E30322E8745E1125730E80",
+      "path": "XiaomiPcManager.dll"
+    }
+  ],
+  "files": [
+    {
+      "patched": "B8A0E442CE43B47EFD3564BB76729F5856EFFE54F1826D590D9E7CACDF8BDD50",
+      "original": "F3D1F539B06F38BB6D8442B2ED1F656FA2D2BCB07022D39927A5E5AECB24A318",
+      "component": "camera",
+      "transform": "ru140",
+      "path": "PcControlCenter.dll"
+    },
+    {
+      "patched": "4517EE7310E180B7DB16915439605D563FC4B2307DDC4481150CD9A69B8BABFA",
+      "original": "B1C7552280DE31BBB48762B59C84EC203E0652F02C8BAF64CF573EC76EE7FFF4",
+      "component": "ui",
+      "transform": "ru140",
+      "path": "dist/index.html"
+    },
+    {
+      "patched": "CA99A7832AAC4CC2C62B9EBDC66AF34C0BB5A900F0EAC6A48965329ADF92A054",
+      "original": "2CA982CB02BCF2345684446E6350A99AB5FD37CBEE625C9F83B7EE7522CBED4C",
+      "component": "ui",
+      "transform": "ru140",
+      "path": "Search/dist/index.html"
+    },
+    {
+      "patched": "CACD8EFFBEEC5C941D82FEFB7D85BE919189AAC0714319DEF18DB20498B51ECD",
+      "original": "B5C041F54D453C18341E83DDF31D72688241E9BA2930C77036A8E581CC3456A1",
+      "component": "ui",
+      "transform": "ru140",
+      "path": "Search/dist/assets/index.js"
+    },
+    {
+      "patched": "82666F6A4B94394FACA748265ADD1546A53C103F40EEB603B8AE2D4B756C4E30",
+      "original": "9E39009AA27992D05ACD31FC097C97D7321389319F2391595ED655A0F03DE6A5",
+      "component": "ui",
+      "transform": "ru140",
+      "path": "Search/dist/assets/index-legacy.js"
+    },
+    {
+      "patched": "19BAAD9F712E9601D7CAB2341A61AD7672D2403711D06A36E5862DDDA494353C",
+      "original": "1B86AB8B8C37C502EDE771591D92453F13318F6BECC38CFA82863AB4414707DE",
+      "component": "ui",
+      "transform": "ru140",
+      "path": "skin/xml/LowPowerAlertWnd.xml"
+    }
+  ],
+  "pri": {
+    "resources.pri": "0AB0DC296C2232EE19939B0005043DEBF4329F9351F7FA4B6018B2ACB6920611",
+    "PcControlCenter.pri": "0AB78292FCD6EF1451B14EE25455F20CAAAEB798EA2A6B7628BD1A208FF52E8F"
+  }
+}

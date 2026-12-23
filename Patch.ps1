@@ -1,4 +1,4 @@
-[CmdletBinding()]
+﻿[CmdletBinding()]
 param(
  [ValidateSet('Status','Install','Restore','Recover')][string]$Action='Status',
  [string]$TargetPath=(Join-Path $env:ProgramFiles 'MI\XiaomiPCManager\5.8.1.130'),
@@ -103,6 +103,122 @@ function Read-Delta($Variant){
  if((Get-BytesHash $bytes) -ne $Variant.sha256){throw 'Delta checksum mismatch'}
  return ,$bytes
 }
+function Update-PriStrings([byte[]]$Source){
+ # Two final data sections: original mixed strings, then the 1.9 UTF-8 translations.
+ $dict=[Collections.Generic.Dictionary[string,string]]::new([StringComparer]::Ordinal)
+ foreach($row in (Import-Csv -LiteralPath (Join-Path $script:Package '../translations/native.csv') -Encoding UTF8)){
+  if($row.Status -eq 'Translated'){$dict[$row.Chinese.Trim()]=$row.Russian}
+ }
+ $dict['小米电脑管家']='XiaomiPcManager'
+ $dict['投屏']='Трансляция'
+ $dict['融合设备中心']='Центр устройств'
+ $dict['找不到设备？']='Не нашли устройство?'
+ $dict['附近暂无可用设备']='Рядом нет доступных устройств'
+ $dict['若发现不到设备，请确认电视与本机在同一 Wi-Fi']='ТВ и ПК должны быть в одной сети Wi-Fi'
+ $count=[BitConverter]::ToUInt16($Source,24)
+ $toc=32+32*($count-2)
+ $pos=32+32*$count+[BitConverter]::ToInt32($Source,$toc+24)
+ $out=[IO.MemoryStream]::new()
+ $out.Write($Source,0,$pos)
+ foreach($index in 0,1){
+  $entry=$toc+32*$index
+  $old=32+32*$count+[BitConverter]::ToInt32($Source,$entry+24)
+  if([Text.Encoding]::ASCII.GetString($Source,$old,14) -ne '[mrm_dataitem]'){throw 'Unexpected PRI section'}
+  $small=[BitConverter]::ToUInt16($Source,$old+36)
+  $large=[BitConverter]::ToUInt16($Source,$old+38)
+  $header=44+4*$small+8*$large
+  $sec=[IO.MemoryStream]::new()
+  $sec.Write($Source,$old,$header)
+  for($i=0;$i -lt $small+$large;$i++){
+   $n=44+4*$i
+   if($i -lt $small){
+    $offset=[BitConverter]::ToUInt16($Source,$old+$n)
+    $size=[BitConverter]::ToUInt16($Source,$old+$n+2)
+   }else{
+    $n+=4*($i-$small)
+    $offset=[BitConverter]::ToInt32($Source,$old+$n)
+    $size=[BitConverter]::ToInt32($Source,$old+$n+4)
+   }
+   $start=$old+$header+$offset
+   $raw=[byte[]]::new($size)
+   [Array]::Copy($Source,$start,$raw,0,$size)
+   $enc=[Text.Encoding]::UTF8
+   if(!$index -and $size%2 -eq 0 -and $size -ge 2 -and !$raw[-2]){$enc=[Text.Encoding]::Unicode}
+   $key=$enc.GetString($raw).TrimEnd([char]0).Trim()
+   if(!$index -and $dict.ContainsKey($key)){$raw=$enc.GetBytes($dict[$key]+[char]0)}
+   if($index -and $key -eq 'Xiaomi PC Manager'){$raw=$enc.GetBytes('XiaomiPcManager'+[char]0)}
+   $rel=$sec.Position-$header
+   if($i -lt $small){
+    [BitConverter]::GetBytes([uint16]$rel).CopyTo($sec.GetBuffer(),$n)
+    [BitConverter]::GetBytes([uint16]$raw.Length).CopyTo($sec.GetBuffer(),$n+2)
+   }else{
+    [BitConverter]::GetBytes([int]$rel).CopyTo($sec.GetBuffer(),$n)
+    [BitConverter]::GetBytes([int]$raw.Length).CopyTo($sec.GetBuffer(),$n+4)
+   }
+   $sec.Write($raw,0,$raw.Length)
+   while($sec.Position%4){$sec.WriteByte(0)}
+  }
+  [BitConverter]::GetBytes([int]($sec.Length-$header)).CopyTo($sec.GetBuffer(),40)
+  while($sec.Position%8){$sec.WriteByte(0)}
+  $len=[int]$sec.Length+8
+  [BitConverter]::GetBytes($len).CopyTo($sec.GetBuffer(),24)
+  $sec.Write($Source,($old+[BitConverter]::ToInt32($Source,$old+24)-8),4)
+  $sec.Write([BitConverter]::GetBytes($len),0,4)
+  [BitConverter]::GetBytes([int]($out.Position-32-32*$count)).CopyTo($out.GetBuffer(),$entry+24)
+  [BitConverter]::GetBytes($len).CopyTo($out.GetBuffer(),$entry+28)
+  $sec.WriteTo($out)
+  $sec.Dispose()
+ }
+ $out.Write($Source,($Source.Length-16),16)
+ $total=[BitConverter]::GetBytes([int]$out.Length)
+ $total.CopyTo($out.GetBuffer(),12)
+ $total.CopyTo($out.GetBuffer(),[int]$out.Length-12)
+ return ,$out.ToArray()
+}
+function Convert-140Resource([byte[]]$Source,[string]$Name){
+ if($Name -eq 'PcControlCenter.dll'){
+  $copy=$Source.Clone()
+  if([BitConverter]::ToInt32($copy,0x2E373) -ne 64 -or $copy[0x2E597] -ne 0x2A){throw 'Camera branch mismatch'}
+  $copy[0x2E373]=216
+  $copy[0x2E374]=1
+  return ,$copy
+ }
+ $utf=[Text.UTF8Encoding]::new($false,$true)
+ $s=$utf.GetString($Source)
+ if($Name.EndsWith('.html')){
+  $s=$s.Replace('lang="zh-CN"','lang="ru"').Replace('<title>AI搜索</title>','<title>Поиск с ИИ</title>').Replace('<title>小米电脑管家</title>','<title>Xiaomi PC Manager</title>')
+ }else{
+  $labels=Get-Content -LiteralPath (Join-Path $script:Package '../translations/search-140.json') -Encoding UTF8 -Raw|ConvertFrom-Json
+  foreach($pair in ($labels.PSObject.Properties | Sort-Object { $_.Name.Length } -Descending)){
+   if($Name.EndsWith('.xml')){
+    $s=$s.Replace('text="'+$pair.Name+'"','text="'+$pair.Value+'"')
+   }else{
+    foreach($q in @('"',"'","``")){
+     $s=$s.Replace($q+$pair.Name+$q,$q+$pair.Value+$q)
+    }
+   }
+  }
+  # Keep the action identifier used by the native file monitor.
+  $s=$s.Replace('.Del="Удалить"','.Del="删除"')
+ }
+ return ,$utf.GetBytes($s)
+}
+$script:Catalog.release='2.0'
+$overlay=Get-Content -LiteralPath (Join-Path $script:Package '140.json') -Raw|ConvertFrom-Json
+$camera140=$overlay.files | Where-Object component -eq 'camera'
+$currentHash=Get-PathHash (Get-SafePath $script:Root $camera140.path)
+if($currentHash -in @($camera140.original,$camera140.patched)){
+ $script:Catalog.appVersion='5.8.1.140'
+ $script:Catalog.guards=$overlay.guards
+ $script:Catalog.files=@($script:Catalog.files | Where-Object component -ne 'camera') + $overlay.files
+ foreach($item in $script:Catalog.files){
+  $sum=$overlay.pri.PSObject.Properties[$item.path]
+  if($sum){
+   $item | Add-Member -NotePropertyName basePri -NotePropertyValue $item.patched
+   $item.patched=$sum.Value
+  }
+ }
+}
 function Assert-Version{
  $camera=$script:Catalog.files|Where-Object component -eq 'camera'
  $hash=Get-PathHash (Get-SafePath $script:Root $camera.path)
@@ -146,10 +262,20 @@ function Install-Patch{
   if(($file.component -eq 'camera' -and -not $CameraFix) -or ($file.component -eq 'osd' -and $NoOSD)){continue}
   $path=Get-SafePath $script:Root $file.path;$hash=Get-PathHash $path;$before=Read-PathBytes $path
   if($hash -eq $file.patched){continue}
-  $variant=$file.variants|Where-Object source -eq $hash|Select-Object -First 1
-  if(-not $variant){throw "Unknown file/version: $($file.path)"}
   if($old.files.ContainsKey($file.path) -and $old.files[$file.path].after -ne $hash){throw 'Tracked file changed externally'}
-  $after=Apply-Delta $before (Read-Delta $variant) $file.size
+  if($file.basePri -and $hash -eq $file.basePri){$after=$before}
+  elseif($file.transform -eq 'ru140'){
+   if($hash -ne $file.original){throw "Unknown file/version: $($file.path)"}
+   $after=Convert-140Resource $before $file.path
+  }else{
+   $variant=$file.variants|Where-Object source -eq $hash|Select-Object -First 1
+   if(-not $variant){throw "Unknown file/version: $($file.path)"}
+   $after=Apply-Delta $before (Read-Delta $variant) $file.size
+  }
+  if($file.basePri){
+   if((Get-BytesHash $after) -ne $file.basePri){throw "Base PRI checksum mismatch"}
+   $after=Update-PriStrings $after
+  }
   if((Get-BytesHash $after) -ne $file.patched){throw 'Patched checksum mismatch'}
   $plans.Add(@{path=$file.path;before=$hash;after=$file.patched;BeforeBytes=$before;AfterBytes=$after})
   if(-not $new.files.ContainsKey($file.path)){$new.files[$file.path]=@{original=$hash;after=$file.patched}}else{$new.files[$file.path].after=$file.patched}
@@ -181,7 +307,7 @@ function Show-Status{
  foreach($file in $script:Catalog.files){
   $path=Get-SafePath $script:Root $file.path;$hash=Get-PathHash $path
   $status='UNKNOWN'
-  if($hash -eq $file.patched){$status='PATCHED'}elseif($hash -eq $file.original){$status='ORIGINAL'}elseif(@($file.variants|Where-Object source -eq $hash).Count){$status='KNOWN_PREVIOUS'}
+  if($hash -eq $file.patched){$status='PATCHED'}elseif($hash -eq $file.original){$status='ORIGINAL'}elseif($file.basePri -eq $hash){$status='KNOWN_PREVIOUS'}elseif(@($file.variants|Where-Object source -eq $hash).Count){$status='KNOWN_PREVIOUS'}
   if(-not $counts.ContainsKey($status)){$counts[$status]=0};$counts[$status]++
   if($status -eq 'UNKNOWN'){Write-Host "UNKNOWN: $($file.path)"}
  }
