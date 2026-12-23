@@ -5,3 +5,4 @@
 *.pri
 *.log
 *.tmp
+/download/

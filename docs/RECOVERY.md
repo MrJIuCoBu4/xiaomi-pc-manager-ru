@@ -1,12 +1,14 @@
 # Восстановление
 
+Эта инструкция относится только к ручному применению Patch.ps1. Для EXE используйте кнопку «Откатиться».
+
 1. Закройте Xiaomi PC Manager. Убедитесь, что старый установщик уже не работает.
 2. Если после аварии остался файл `.xiaomi-pc-manager-ru\transaction.lock` внутри каталога Xiaomi,
    удалите вручную только этот файл. Не удаляйте `backups`, `state.json` или `pending.json`.
 3. В папке патча выполните из PowerShell администратора:
 
 ```powershell
-.\Patch.ps1 -Action Recover -RestartOSD
+.\Patch.ps1 -TargetPath 'D:\Apps\XiaomiPCManager\5.8.1.140' -Action Recover -RestartOSD
 ```
 
 Затем можно повторить установку или откат. Неизвестные изменения файлов и повреждённые резервные копии
